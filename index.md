@@ -22,6 +22,17 @@ day-by-day schedule below is what sets the pace.
 
 ## Daily Assignments
 
+- December 3, 2026 (Thursday)
+    - Complete 5.5 Income Data Decision Tree
+    - Submit for HW
+- December 1, 2026 (Tuesday)
+    - Use the Decision Tree Explorer in 5.5 to make the optimal tree (size 4 depth 2)
+    - Notes on the Gini Index
+    - Use Gini Index to find best "First question" (root node) of tree
+- Thanksgiving Break
+- November 24, 2026 (Tuesday)
+    - Work on WillWait? Dataset
+    - Create a Decision Tree
 - November 20, 2026 (Friday)
     - Read about k-d Trees in Chapter 5
     - Work with the k-d tree demo widget on the same page
