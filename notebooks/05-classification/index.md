@@ -190,6 +190,9 @@ surprise, measured in bits. This sets up arithmetic coding, next.
 
 #### Notebooks & materials
 
+- **In class** [Shannon Guessing Game](./widgets/shannon-guessing-game.html):
+  Guess a hidden sentence one character at a time, the way Shannon did in 1951.
+  How many bits does each letter of English really carry?
 - **Homework** [Entropy and Compression](./Entropy_Compression_Student.ipynb):
   How many bits does it take to store a book? Compare file size, Shannon
   entropy and zip on Jane Austen's *Emma*, then work out why they disagree.

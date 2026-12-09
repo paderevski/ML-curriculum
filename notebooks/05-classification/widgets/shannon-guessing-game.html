@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shannon Guessing Game</title>
+<meta name="claude:search" content="A classroom game based on Claude Shannon's 1951 experiment for measuring the entropy of English. The player guesses a hidden sentence one character at a time against the computer, which answers yes or no and records how many guesses each character took. At the end the page works through the math: the guess-count distribution, Shannon's upper and lower bounds in bits per character, and a comparison with letter-frequency entropy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: a quiet lab exercise; clear, exact, a little playful in the reveal.
+   IDEA: a strip of teleprinter tape being punched one character at a time.
+   PICTURE: the tape itself, each revealed letter stamped with its guess count.
+   COLOUR and TYPE: scientific plate; white, ink, prussian for 1-guess hits, carmine for costly ones. Literata + Plex Mono on the tape.
+   LAYOUT: one column; tape, then keyboard, then the worked math below. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e6e8ee);--mute:light-dark(#5b6170,#9aa1b0);--line:light-dark(#d9dce3,#2a2f3a);--panel:light-dark(#f4f6f9,#171b22);--blue:light-dark(#0b4f8a,#79b2ea);--red:light-dark(#c1121f,#ff7a7a);--key:light-dark(#ffffff,#1d222b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1000px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;font-weight:600;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;font-weight:600;margin:40px 0 10px}
+p{max-width:68ch}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.lede{color:var(--mute);margin:0 0 22px}
+.tape{display:flex;flex-wrap:wrap;gap:4px 2px;padding:18px 16px 14px;background:var(--panel);border-top:2px dashed var(--line);border-bottom:2px dashed var(--line);min-height:104px;align-content:flex-start}
+.cell{width:30px;display:flex;flex-direction:column;align-items:center}
+.ch{font:600 24px/1.3 "IBM Plex Mono",monospace;height:34px;width:30px;text-align:center;border-bottom:2px solid var(--line)}
+.ch.sp{color:var(--mute);font-size:15px;line-height:2.2}
+.n{font:13px/1.6 "IBM Plex Mono",monospace;color:var(--mute)}
+.n.g1{color:var(--blue);font-weight:600}.n.g4{color:var(--red);font-weight:600}
+.cur .ch{border-bottom-color:var(--blue);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{border-bottom-color:transparent}}
+.status{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin:14px 0 6px;min-height:30px}
+.say{font-weight:600;font-size:18px}
+.say.no{color:var(--red)}.say.yes{color:var(--blue)}
+.tried{font-family:"IBM Plex Mono",monospace;color:var(--mute)}
+.tried s{margin-right:6px}
+.count{color:var(--mute);margin-left:auto}
+</style>
+<section class="band" id="game">
+  <h1>The Shannon guessing game</h1>
+  <p class="lede">The computer is thinking of a sentence: lowercase letters and spaces only. Guess it one character at a time with your keyboard or the keys below. It will only say yes or no. Every character's guess count gets stamped on the tape.</p>
+  <div class="tape" id="tape" aria-live="polite"></div>
+  <div class="status">
+    <span class="say" id="say">Guess the first character.</span>
+    <span class="tried" id="tried"></span>
+    <span class="count" id="count"></span>
+  </div>
+</section>
+
+<style>
+.kb{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;max-width:640px}
+.kb button{height:46px;border:1px solid var(--line);border-radius:6px;background:var(--key);font:600 18px "IBM Plex Mono",monospace}
+.kb button:hover:not(:disabled){border-color:var(--blue)}
+.kb button:disabled{opacity:.3;text-decoration:line-through;cursor:default}
+.kb .space{grid-column:3 / span 6;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn{min-height:44px;padding:0 18px;border-radius:6px;border:1px solid var(--line);background:var(--key)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0f1217);font-weight:600}
+.small{font-size:14px;color:var(--mute)}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="kb" id="kb"></div>
+  <div class="row">
+    <button class="btn primary" id="next">New sentence</button>
+    <button class="btn" id="reset">Clear all tallies</button>
+  </div>
+  <p class="small" id="session"></p>
+</section>
+
+<style>
+#math[hidden]{display:none}
+.tabs{display:flex;gap:6px;margin:8px 0 4px}
+.tabs button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:6px;background:var(--key)}
+.tabs button[aria-pressed=true]{border-color:var(--blue);color:var(--blue);font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;margin:10px 0;font-size:15px}
+th,td{padding:6px 14px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td:first-child,th:first-child{text-align:center}
+tfoot td{font-weight:600;border-bottom:0;border-top:2px solid var(--ink)}
+.eq{font-family:"IBM Plex Mono",monospace;font-size:15px;background:var(--panel);padding:10px 14px;border-radius:6px;display:inline-block;max-width:100%;overflow-x:auto}
+.bars{max-width:720px;margin:14px 0}
+.bar{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.5em;gap:10px;align-items:center;margin:8px 0}
+.track{height:16px;background:var(--panel);border-radius:3px;overflow:hidden}
+.fill{height:100%;background:var(--mute)}
+.fill.you{background:var(--blue)}.fill.lo{background:var(--red)}
+.val{font-family:"IBM Plex Mono",monospace;text-align:right;white-space:nowrap}
+pre{background:var(--panel);padding:12px 14px;border-radius:6px;overflow-x:auto;font:14px/1.5 "IBM Plex Mono",monospace;margin:8px 0}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr) 4.5em}.bar .track{grid-column:1 / -1;grid-row:2}th,td{padding:6px 8px}}
+</style>
+<section class="band" id="math" hidden>
+  <h2>How many bits did that take?</h2>
+  <p>Imagine you have an identical twin who would guess in exactly the same order you did. Instead of sending your twin the sentence, send only your guess counts. Your twin can rebuild the sentence from them: told "3", they make their third guess and know it is right. So the guess counts carry all of the sentence's information, and the cost of sending them is an upper bound on its entropy.</p>
+  <div class="tabs" role="group" aria-label="Which data">
+    <button id="tabOne" aria-pressed="true">This sentence</button>
+    <button id="tabAll" aria-pressed="false">All sentences so far</button>
+  </div>
+  <p class="small" id="basis"></p>
+
+  <h2>Upper bound</h2>
+  <p>Let q<sub>i</sub> be the fraction of characters that took exactly i guesses. The entropy of that distribution is the upper bound:</p>
+  <div class="eq">H &le; &minus; &Sigma; q<sub>i</sub> log<sub>2</sub> q<sub>i</sub></div>
+  <div class="scroll"><table id="upTable"></table></div>
+
+  <h2>Lower bound</h2>
+  <p>Shannon also proved a lower bound from the same numbers, with q<sub>i+1</sub> = 0 past the largest count:</p>
+  <div class="eq">H &ge; &Sigma; i (q<sub>i</sub> &minus; q<sub>i+1</sub>) log<sub>2</sub> i</div>
+  <p class="small">The proof assumes q<sub>1</sub> &ge; q<sub>2</sub> &ge; q<sub>3</sub> &ge; ..., which is true for a guesser's long-run averages but rarely for a short sample. So before using the formula, any run where q goes up is replaced by its average, which makes the sequence never increase. Without this step some terms come out negative.</p>
+  <div class="scroll"><table id="loTable"></table></div>
+
+  <h2>How you compare</h2>
+  <p id="verdict"></p>
+  <div class="bars" id="bars"></div>
+  <p class="small">The 27-symbol and letter-frequency figures are for an alphabet of 26 letters plus space; 4.14 is Shannon's single-letter estimate. Shannon's guessers, using long contexts, put English at roughly 0.6 to 1.3 bits per character. A single short sentence gives a noisy estimate, so pool several before trusting the numbers.</p>
+
+  <h2>Take it to Python</h2>
+  <p>Your tallies, ready for the <code>entropy</code> function from the lab notebook:</p>
+  <pre id="py"></pre>
+  <button class="btn" id="copy">Copy</button> <span class="small" id="copied"></span>
+</section>
+
+<script>
+{
+const SENTENCES = [
+  "the cat sat by the warm fire all evening",
+  "she walked to the store to buy some bread",
+  "we went swimming in the lake last summer",
+  "it was raining when the bus finally came",
+  "my brother likes to play chess after dinner",
+  "the old dog slept under the kitchen table",
+  "please close the door when you leave the room",
+  "there is nothing better than a cold glass of water",
+  "the students finished their project just in time",
+  "he forgot his keys and had to wait outside",
+  "the sun was setting behind the tall mountains",
+  "they planted tomatoes and beans in the garden",
+  "every morning she reads the news with her coffee",
+  "the train was late so we missed the first meeting",
+  "i think it is going to snow tomorrow night",
+  "the little bird built a nest in the tree outside",
+  "our teacher gave us a quiz on friday afternoon",
+  "the movie was so long that i fell asleep",
+  "you should always check your answers twice",
+  "the children laughed at the clown at the party"
+];
+const KEYS = "qwertyuiopasdfghjklzxcvbnm".split("");
+const STORE = "shannon-game-v1";
+
+const $ = id => document.getElementById(id);
+let order = [], sentence = "", pos = 0, tries = [], counts = [], view = "one";
+let all = {};          // pooled tallies: guesses -> count
+let sentencesDone = 0;
+
+try { const s = JSON.parse(localStorage.getItem(STORE)); if (s) { all = s.all || {}; sentencesDone = s.done || 0; } } catch (e) {}
+function save() { try { localStorage.setItem(STORE, JSON.stringify({ all, done: sentencesDone })); } catch (e) {} }
+
+const show = c => c === " " ? "space" : c;
+
+// keyboard
+$("kb").innerHTML = KEYS.map(k => `<button data-k="${k}" aria-label="${k}">${k}</button>`).join("")
+  + `<button data-k=" " class="space" aria-label="space">space</button>`;
+$("kb").addEventListener("click", e => { const b = e.target.closest("button"); if (b) guess(b.dataset.k); });
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === " " || (k.length === 1 && k >= "a" && k <= "z")) {
+    if (e.target.tagName === "BUTTON" && k === " ") e.preventDefault();
+    else if (k === " ") e.preventDefault();
+    guess(k);
+  } else if (e.key === "Enter" && pos >= sentence.length && sentence) { e.preventDefault(); newSentence(); }
+});
+
+function newSentence() {
+  if (!order.length) order = SENTENCES.map((_, i) => i).sort(() => Math.random() - 0.5);
+  sentence = SENTENCES[order.pop()];
+  pos = 0; tries = []; counts = [];
+  $("math").hidden = true;
+  say("Guess the first character.", "");
+  render();
+}
+
+function guess(k) {
+  if (!sentence || pos >= sentence.length || tries.includes(k)) return;
+  tries.push(k);
+  if (k === sentence[pos]) {
+    counts.push(tries.length);
+    say(`Yes, "${show(k)}" in ${tries.length} ${tries.length === 1 ? "guess" : "guesses"}.`, "yes");
+    pos++; tries = [];
+    if (pos === sentence.length) finish();
+  } else {
+    say(`No, not "${show(k)}".`, "no");
+  }
+  render();
+}
+
+function say(t, cls) { const s = $("say"); s.textContent = t; s.className = "say " + cls; }
+
+function render() {
+  let h = "";
+  for (let i = 0; i < pos; i++) {
+    const c = sentence[i], n = counts[i];
+    const g = n === 1 ? "g1" : n >= 4 ? "g4" : "";
+    h += `<div class="cell"><div class="ch${c === " " ? " sp" : ""}">${c === " " ? "&middot;" : c}</div><div class="n ${g}">${n}</div></div>`;
+  }
+  if (pos < sentence.length) h += `<div class="cell cur"><div class="ch">&nbsp;</div><div class="n">&nbsp;</div></div>`;
+  $("tape").innerHTML = h;
+  $("tried").innerHTML = tries.length ? "tried: " + tries.map(t => `<s>${show(t)}</s>`).join("") : "";
+  $("count").textContent = pos < sentence.length ? `character ${pos + 1}` : `${sentence.length} characters, ${counts.reduce((a, b) => a + b, 0)} guesses`;
+  for (const b of $("kb").children) b.disabled = pos >= sentence.length || tries.includes(b.dataset.k);
+  const total = Object.values(all).reduce((a, b) => a + b, 0);
+  $("session").textContent = sentencesDone ? `So far: ${sentencesDone} ${sentencesDone === 1 ? "sentence" : "sentences"}, ${total} characters pooled.` : "";
+}
+
+function finish() {
+  for (const n of counts) all[n] = (all[n] || 0) + 1;
+  sentencesDone++; save();
+  setViewFlags("one");
+  say("Done! Press Enter or New sentence to play again.", "yes");
+  $("math").hidden = false;
+  drawMath();
+}
+
+function tallyOne() { const t = {}; for (const n of counts) t[n] = (t[n] || 0) + 1; return t; }
+
+const f3 = x => x.toFixed(3);
+function drawMath() {
+  const t = view === "one" ? tallyOne() : all;
+  const N = Object.values(t).reduce((a, b) => a + b, 0);
+  if (!N) { if (view !== "one") setView("one"); return; }
+  const max = Math.max(...Object.keys(t).map(Number));
+  const q = i => (t[i] || 0) / N;
+  $("basis").textContent = view === "one"
+    ? `Using this sentence: ${N} characters.`
+    : `Using all ${sentencesDone} ${sentencesDone === 1 ? "sentence" : "sentences"}: ${N} characters.`;
+
+  // upper bound
+  let up = 0, rows = "";
+  for (let i = 1; i <= max; i++) {
+    if (!t[i]) continue;
+    const term = -q(i) * Math.log2(q(i)); up += term;
+    rows += `<tr><td>${i}</td><td>${t[i]}</td><td>${f3(q(i))}</td><td>${f3(-Math.log2(q(i)))}</td><td>${f3(term)}</td></tr>`;
+  }
+  $("upTable").innerHTML = `<thead><tr><th>guesses i</th><th>characters</th><th>q<sub>i</sub></th><th>&minus;log<sub>2</sub> q<sub>i</sub></th><th>&minus;q<sub>i</sub> log<sub>2</sub> q<sub>i</sub></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td></td><td>${N}</td><td>1.000</td><td></td><td>${f3(up)}</td></tr></tfoot>`;
+
+  // lower bound: Shannon's formula needs q_1 >= q_2 >= ..., so pool any increases first
+  const raw = [];
+  for (let i = 1; i <= max; i++) raw.push(q(i));
+  const blocks = [];
+  for (const v of raw) {
+    blocks.push({ s: v, n: 1 });
+    while (blocks.length > 1 && blocks[blocks.length - 2].s / blocks[blocks.length - 2].n < blocks[blocks.length - 1].s / blocks[blocks.length - 1].n) {
+      const b = blocks.pop(); blocks[blocks.length - 1].s += b.s; blocks[blocks.length - 1].n += b.n;
+    }
+  }
+  const sm = [];
+  for (const b of blocks) for (let j = 0; j < b.n; j++) sm.push(b.s / b.n);
+  const Q = i => i <= max ? sm[i - 1] : 0;
+  let lo = 0; rows = "";
+  for (let i = 1; i <= max; i++) {
+    const d = Q(i) - Q(i + 1), term = i * d * Math.log2(i); lo += term;
+    rows += `<tr><td>${i}</td><td>${f3(raw[i - 1])}</td><td>${f3(Q(i))}</td><td>${f3(Q(i + 1))}</td><td>${f3(Math.log2(i))}</td><td>${f3(term)}</td></tr>`;
+  }
+  $("loTable").innerHTML = `<thead><tr><th>i</th><th>q<sub>i</sub> measured</th><th>q<sub>i</sub> smoothed</th><th>q<sub>i+1</sub> smoothed</th><th>log<sub>2</sub> i</th><th>i (q<sub>i</sub> &minus; q<sub>i+1</sub>) log<sub>2</sub> i</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td></td><td></td><td></td><td></td><td></td><td>${f3(lo)}</td></tr></tfoot>`;
+
+  $("verdict").innerHTML = `Your guessing puts the entropy of this text between <b>${lo.toFixed(2)}</b> and <b>${up.toFixed(2)}</b> bits per character.`;
+
+  const bars = [
+    ["ASCII byte", 8, ""],
+    ["Fixed-length code, 27 symbols", Math.log2(27), ""],
+    ["Letter frequencies only", 4.14, ""],
+    ["Your upper bound", up, "you"],
+    ["Your lower bound", lo, "lo"]
+  ];
+  $("bars").innerHTML = bars.map(([l, v, c]) =>
+    `<div class="bar"><span>${l}</span><div class="track"><div class="fill ${c}" style="width:${(100 * v / 8).toFixed(1)}%"></div></div><span class="val">${v.toFixed(2)}</span></div>`).join("");
+
+  const keys = Object.keys(t).map(Number).sort((a, b) => a - b);
+  $("py").textContent = `tallies = {${keys.map(k => `${k}: ${t[k]}`).join(", ")}}\nentropy(tallies.values())   # upper bound, about ${up.toFixed(3)}`;
+  $("copied").textContent = "";
+}
+
+function setViewFlags(v) {
+  view = v;
+  $("tabOne").setAttribute("aria-pressed", v === "one");
+  $("tabAll").setAttribute("aria-pressed", v === "all");
+}
+function setView(v) { setViewFlags(v); drawMath(); }
+$("tabOne").addEventListener("click", () => setView("one"));
+$("tabAll").addEventListener("click", () => setView("all"));
+$("next").addEventListener("click", newSentence);
+$("reset").addEventListener("click", () => {
+  all = {}; sentencesDone = 0; save();
+  if (!$("math").hidden) drawMath();
+  render();
+});
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("py").textContent); $("copied").textContent = "Copied."; }
+  catch (e) { $("copied").textContent = "Copy was blocked; select the text instead."; }
+});
+
+newSentence();
+}
+</script>
+</body>
+</html>
