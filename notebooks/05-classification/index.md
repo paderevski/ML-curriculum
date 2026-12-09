@@ -166,6 +166,9 @@ gained", then run the lab on census income data.
   Build a WillWait? tree yourself, one question at a time. Can you sort all 12 restaurants with 4 questions?
 - **Homework** [Decision Tree: Income Data](./Decision_Tree_Student.ipynb):
   Fit an entropy-based tree on UCI income data, then tune its depth.
+- **In class** [Decision Trees and Forests](./Decision_Tree_And_Forests.ipynb):
+  Tune a tree on the noisy moons dataset, then grow a forest of 1,000 small
+  trees by hand and let them vote.
 
 ## Shannon Entropy
 
@@ -187,4 +190,6 @@ surprise, measured in bits. This sets up the compression ideas in Unit 06.
 
 #### Notebooks & materials
 
-- **Homework** Entropy & encoding notebook: Coming soon.
+- **Homework** [Entropy and Compression](./Entropy_Compression_Student.ipynb):
+  How many bits does it take to store a book? Compare file size, Shannon
+  entropy and zip on Jane Austen's *Emma*, then work out why they disagree.

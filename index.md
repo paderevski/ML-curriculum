@@ -24,7 +24,7 @@ day-by-day schedule below is what sets the pace.
 
 - December 7, 2026 (Monday)
     - Dr. White absent!
-    - Please complete [This notebook on Trees](./notebooks/05-classification/Decisiont_Tree_And_Forests.ipynb). You are welcome to work in groups and collaborate. Please answer thoroughly.
+    - Please complete [This notebook on Trees](./notebooks/05-classification/Decision_Tree_And_Forests.ipynb). You are welcome to work in groups and collaborate. Please answer thoroughly.
     - Submit to Google Form at end of class
     - Thank you!
 - December 3, 2026 (Thursday)
