@@ -173,7 +173,7 @@ gained", then run the lab on census income data.
 ## Shannon Entropy
 
 Here entropy stands on its own, apart from decision trees: information as
-surprise, measured in bits. This sets up the compression ideas in Unit 06.
+surprise, measured in bits. This sets up arithmetic coding, next.
 
 #### Key ideas
 
@@ -193,3 +193,15 @@ surprise, measured in bits. This sets up the compression ideas in Unit 06.
 - **Homework** [Entropy and Compression](./Entropy_Compression_Student.ipynb):
   How many bits does it take to store a book? Compare file size, Shannon
   entropy and zip on Jane Austen's *Emma*, then work out why they disagree.
+
+## Arithmetic Codes
+
+Huffman coding gives every symbol a whole number of bits, so it can't quite
+reach the entropy limit. Arithmetic coding encodes the whole message as a
+single number and gets almost all the way there.
+
+#### Key ideas
+
+- Each symbol narrows an interval in $[0, 1)$ in proportion to its probability
+- The final interval picks out the message, and any number inside it encodes it
+- The total length comes within about 2 bits of the entropy, for the whole message
