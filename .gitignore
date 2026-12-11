@@ -1,5 +1,11 @@
 data/*
 !data/london_weather.csv
+!data/Fake_News.csv
+!data/twitter_training.csv
+!data/airline_tweets.csv
+!data/word2vec.md
+!data/AAPL.csv
+!data/apple-prediction.png
 hidden
 hidden/**
 .DS_Store
