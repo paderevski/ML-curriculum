@@ -22,6 +22,16 @@ day-by-day schedule below is what sets the pace.
 
 ## Daily Assignments
 
+- December 11, 2026 (Friday)
+    - Unit 6 Begins
+    - Text Classification - Bag of Words and TF-IDF
+    - Support Vector Machines, see demo in Unit 6.1
+    - Complete notebook in 6.1 on Fake News
+- December 9, 2026 (Wednesday)
+    - Shannon Entropy
+    - Play the Shannon Guessing Game Unit 5.6
+    - Lecture notes on Shannon Entopy
+    - Complete notebook on Entropy and Compression in Unit 5.6
 - December 7, 2026 (Monday)
     - Dr. White absent!
     - Please complete [This notebook on Trees](./notebooks/05-classification/Decision_Tree_And_Forests.ipynb). You are welcome to work in groups and collaborate. Please answer thoroughly.
