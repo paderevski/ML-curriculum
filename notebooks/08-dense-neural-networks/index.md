@@ -38,6 +38,11 @@ is woven into the CNNs unit that follows.
   and how to choose between ReLU, sigmoid, and tanh.
   {% include nb.html local="Activation-Functions.ipynb" %}
 
+- **Word embeddings from scratch** — train a small dense network (word2vec's
+  CBOW model) to fill in missing words in Wikipedia text, then keep its first
+  layer: every word gets a vector, and similar words land near each other.
+  {% include nb.html local="Word_Embeddings_CBOW.ipynb" %}
+
 ## Notes
 
 - [Backpropagation — worked example and theory](../../notes/backprop/) — a
