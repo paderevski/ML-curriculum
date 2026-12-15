@@ -92,6 +92,9 @@ bagging, boosting and stacking on the same small datasets.
 
 #### Notebooks & materials
 
+- **In class** [Star or Planet? A Voting Panel](./widgets/voting-panel.html):
+  Each astronomer is right 60% of the time. Put a panel of them to a vote on
+  telescope photos and find out how big the panel has to be to reach 90%.
 - **Demo + HW** [Ensemble Methods](./Ensemble_Methods.ipynb):
   Voting, bagging, random forests, AdaBoost, gradient boosting and stacking on
   the moons and iris datasets, with a to-do after each one.
