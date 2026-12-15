@@ -97,6 +97,9 @@ bagging, boosting and stacking on the same small datasets.
   telescope photos and find out how big the panel has to be to reach 90%.
   Then make them worse than a coin flip, or let them copy each other, and see
   when voting stops helping.
+- **In class** [Voting panel worksheet](./voting-panel-handout.pdf):
+  A 10-minute warm-up to go with the widget. Guess, collect a few data
+  points, turn the dials, then connect independence to ensembles.
 - **Demo + HW** [Ensemble Methods](./Ensemble_Methods.ipynb):
   Voting, bagging, random forests, AdaBoost, gradient boosting and stacking on
   the moons and iris datasets, with a to-do after each one.
