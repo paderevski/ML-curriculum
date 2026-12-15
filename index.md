@@ -22,6 +22,10 @@ day-by-day schedule below is what sets the pace.
 
 ## Daily Assignments
 
+- December 15, 2026 (Tuesday)
+    - Skip to Section 6.4
+    - Work through the Star or Planet? Interactive Demo
+    - Then complete "Ensemble Methods". This is a teaching/doing notebook with lots of new content and lots of places to fill in your own code. Submit by end of class today.
 - December 11, 2026 (Friday)
     - Unit 6 Begins
     - Text Classification - Bag of Words and TF-IDF
