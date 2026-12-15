@@ -56,7 +56,7 @@ button{font-family:Figtree,sans-serif}
         <div class="wrap">
             <header>
                 <h1>Star or planet? Let them vote.</h1>
-                <p class="sub">These astronomers were trained to tell a <b>star</b> from a <b>planet</b> in telescope photos. They're not great at it: each one is right <b>60%</b> of the time. Each works alone, so their mistakes have nothing to do with each other. What happens if a panel of them votes, and the majority answer wins?</p>
+                <p class="sub">These astronomers were trained to tell a <b>star</b> from a <b>planet</b> in telescope photos. Each one is right only <b id="pIntro">60%</b> of the time. Each works alone, so their mistakes have nothing to do with each other. What happens if a panel of them votes, and the majority answer wins?</p>
             </header>
 
             <div class="status" aria-live="polite">
@@ -128,7 +128,11 @@ input[type=range]{width:100%;accent-color:var(--yes);height:32px;margin:4px 0 2p
                     <label for="n">Astronomers on the panel <output id="nOut">9</output></label>
                     <input type="range" id="n" min="1" max="51" step="2" value="9">
                     <div class="ticks"><span>1</span><span>11</span><span>21</span><span>31</span><span>41</span><span>51</span></div>
-                    <p class="small" style="margin:6px 0 0">Always an odd number, so a vote can't tie.</p>
+                    <p class="small" style="margin:6px 0 16px">Always an odd number, so a vote can't tie.</p>
+                    <label for="p">Each astronomer is right <output id="pOut">60%</output></label>
+                    <input type="range" id="p" min="30" max="80" step="5" value="60">
+                    <div class="ticks"><span>30%</span><span>40%</span><span>50%</span><span>60%</span><span>70%</span><span>80%</span></div>
+                    <p class="small" style="margin:6px 0 0">50% is no better than flipping a coin.</p>
                     <div class="btns">
                         <button class="btn" id="one">Show a photo</button>
                         <button class="btn primary" id="hundred">Run 100 photos</button>
@@ -193,14 +197,16 @@ pre{background:var(--bg);border:1px solid var(--edge);padding:10px 14px;border-r
 
 <script>
 {
-const P = 0.6;          // each astronomer's chance of being right
 const RUN = 100;        // photos per run
 const NMAX = 51;
 const $ = id => document.getElementById(id);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let n = 9;
-let runs = [];          // {n, acc} for every run of 100
+let pct = 60;           // each astronomer's chance of being right, in percent
+let P = 0.6;
+let runs = [];          // {n, pct, acc} for every run of 100
+const here = () => runs.filter(r => r.pct === pct);   // runs at the current accuracy
 let showMath = false;
 let photoSeed = 1;
 
@@ -304,7 +310,7 @@ function hundred() {
     lastVotes = votes; lastTruth = truth;
   }
   const hits = results.filter(Boolean).length;
-  runs.push({ n, acc: hits / RUN });
+  runs.push({ n, pct, acc: hits / RUN });
 
   drawPhoto(lastTruth);
   showVotes(lastVotes, lastTruth, false);
@@ -312,13 +318,13 @@ function hundred() {
   $("strip").innerHTML = results.map((ok, i) =>
     `<i class="${ok ? "r" : "w"}${step ? " show" : ""}" style="${step ? `animation-delay:${i * step}ms` : ""}"></i>`).join("");
 
-  const same = runs.filter(r => r.n === n);
+  const same = here().filter(r => r.n === n);
   const avg = same.reduce((a, r) => a + r.acc, 0) / same.length;
-  let msg = `With <b>${n}</b> ${n === 1 ? "astronomer" : "astronomers"}, the panel was right on <b>${hits} of ${RUN}</b> photos. One astronomer alone gets about 60.`;
+  let msg = `With <b>${n}</b> ${n === 1 ? "astronomer" : "astronomers"}, the panel was right on <b>${hits} of ${RUN}</b> photos. One astronomer alone gets about ${pct}.`;
   if (same.length > 1) msg += ` Your ${same.length} runs at this size average <b>${(100 * avg).toFixed(1)}%</b>.`;
   $("runmsg").innerHTML = msg;
   $("bigNum").textContent = hits + "%";
-  $("bigLbl").textContent = `panel right, last ${RUN} photos (${n} ${n === 1 ? "astronomer" : "astronomers"})`;
+  $("bigLbl").textContent = `panel right, last ${RUN} photos (${n} ${n === 1 ? "astronomer" : "astronomers"}, each ${pct}% right)`;
   $("verdict").innerHTML = `The last of the ${RUN} photos: ` + $("verdict").innerHTML;
   drawGraph();
   if (showMath) drawMath();
@@ -335,10 +341,11 @@ function drawGraph() {
   G.l = 64;
   $("graph").setAttribute("viewBox", `0 0 ${G.w} ${G.h}`);
   $("graph").setAttribute("height", G.h);
+  G.y0 = P >= .5 ? .3 : 0;
   let s = "";
   const half = (gx(3) - gx(1)) / 2;
   s += `<rect class="now" x="${gx(n) - half}" y="${G.t}" width="${2 * half}" height="${G.h - G.t - G.b}"/>`;
-  for (let a = .3; a <= 1.0001; a += .1) {
+  for (let a = G.y0; a <= 1.0001; a += .1) {
     s += `<line class="gl" x1="${G.l}" x2="${G.w - G.r}" y1="${gy(a)}" y2="${gy(a)}"/>`;
     s += `<text x="${G.l - 8}" y="${gy(a) + 4}" text-anchor="end">${Math.round(a * 100)}%</text>`;
   }
@@ -347,7 +354,7 @@ function drawGraph() {
   s += `<text transform="translate(13 ${(G.t + G.h - G.b) / 2}) rotate(-90)" text-anchor="middle">photos the panel gets right</text>`;
   s += `<line class="axis" x1="${G.l}" x2="${G.w - G.r}" y1="${G.h - G.b}" y2="${G.h - G.b}"/>`;
   s += `<line class="ref" x1="${G.l}" x2="${G.w - G.r}" y1="${gy(P)}" y2="${gy(P)}"/>`;
-  s += `<text x="${G.w - G.r - 4}" y="${gy(P) + 18}" text-anchor="end" style="fill:var(--no)">one astronomer alone: 60%</text>`;
+  s += `<text x="${G.w - G.r - 4}" y="${gy(P) + 18}" text-anchor="end" style="fill:var(--no)">one astronomer alone: ${pct}%</text>`;
 
   if (showMath) {
     const pts = [];
@@ -357,7 +364,7 @@ function drawGraph() {
 
   // dots, with a little sideways jitter so repeated runs don't hide each other
   const byN = {};
-  for (const r of runs) (byN[r.n] = byN[r.n] || []).push(r.acc);
+  for (const r of here()) (byN[r.n] = byN[r.n] || []).push(r.acc);
   for (const [v, accs] of Object.entries(byN)) {
     accs.forEach((a, i) => {
       const j = accs.length > 1 ? ((i % 5) - 2) * half * .28 : 0;
@@ -383,27 +390,39 @@ function drawMath() {
     sum += t;
     rows += `<tr><td>${k}</td><td>${fmtC(c)}</td><td>${fmtP(each)}</td><td>${fmtP(t)}</td></tr>`;
   }
-  const same = runs.filter(r => r.n === n);
+  const same = here().filter(r => r.n === n);
   const yours = same.length
     ? `Your ${same.length} ${same.length === 1 ? "run" : "runs"} at this size ${same.length === 1 ? "got" : "averaged"} <b>${(100 * same.reduce((a, r) => a + r.acc, 0) / same.length).toFixed(1)}%</b>.`
     : `You haven't run this size yet.`;
-  let first90 = 1; while (exact(first90) < .9) first90 += 2;
+  const q = String(+(1 - P).toFixed(2));
+  let reach;
+  if (P > .5) {
+    let f = 1; while (exact(f) < .9 && f < 501) f += 2;
+    const a = exact(f), b = f > 1 ? exact(f - 2) : null;
+    reach = `<p>The smallest panel that reaches 90% is <b>${f} ${f === 1 ? "astronomer" : "astronomers"}</b> (${(100 * a).toFixed(1)}%)${f > NMAX ? `, more than the slider goes up to` : ""}.`;
+    if (b !== null) reach += ` A panel of ${f - 2} gets ${(100 * b).toFixed(1)}%${a - b < .03 ? `: close enough that a single run of 100 photos can't tell them apart` : ""}.`;
+    reach += `</p>`;
+  } else if (P === .5) {
+    reach = `<p>With p = 0.5 every astronomer is a coin flip, and so is the panel: it is right exactly 50% of the time at every size. Voting can't find an answer that none of the voters know.</p>`;
+  } else {
+    reach = `<p>With p below 0.5, each astronomer is more likely wrong than right, so the majority is usually wrong too, and every extra astronomer makes the panel <i>more</i> reliably wrong. Voting amplifies whatever the voters do: if they're better than a coin flip the panel gets better, and if they're worse it gets worse. No panel reaches 90%.</p>`;
+  }
 
   $("mathBody").innerHTML = `
     <p>The panel is right when <b>at least ${m}</b> of its ${n} astronomers are right. Each astronomer is right with probability p = ${P}, independently of the others. The chance that <b>exactly k</b> of them are right is</p>
-    <div class="eq">C(${n}, k) &middot; ${P}<sup>k</sup> &middot; ${(1 - P).toFixed(1)}<sup>${n} &minus; k</sup></div>
-    <p>where C(${n}, k) counts the ways to choose which k astronomers are the right ones, and ${P}<sup>k</sup> &middot; ${(1 - P).toFixed(1)}<sup>${n} &minus; k</sup> is the chance of any one of those ways. Add it up for every k from ${m} to ${n}:</p>
+    <div class="eq">C(${n}, k) &middot; ${P}<sup>k</sup> &middot; ${q}<sup>${n} &minus; k</sup></div>
+    <p>where C(${n}, k) counts the ways to choose which k astronomers are the right ones, and ${P}<sup>k</sup> &middot; ${q}<sup>${n} &minus; k</sup> is the chance of any one of those ways. Add it up for every k from ${m} to ${n}:</p>
     <div class="scroll"><table>
-      <thead><tr><th>k right</th><th>C(${n}, k)</th><th>${P}<sup>k</sup> &middot; ${(1 - P).toFixed(1)}<sup>${n}&minus;k</sup></th><th>chance</th></tr></thead>
+      <thead><tr><th>k right</th><th>C(${n}, k)</th><th>${P}<sup>k</sup> &middot; ${q}<sup>${n}&minus;k</sup></th><th>chance</th></tr></thead>
       <tbody>${rows}</tbody>
       <tfoot><tr><td colspan="3" style="text-align:left">Panel is right</td><td>${sum.toFixed(4)}</td></tr></tfoot>
     </table></div>
     <p>So a panel of ${n} is right <b>${(100 * sum).toFixed(1)}%</b> of the time in the long run. ${yours} The dotted line on the graph is this exact answer for every panel size.</p>
-    <h3>The mission</h3>
-    <p>The smallest panel that reaches 90% is <b>${first90} astronomers</b> (${(100 * exact(first90)).toFixed(1)}%). A panel of ${first90 - 2} gets ${(100 * exact(first90 - 2)).toFixed(1)}%: close enough that a single run of 100 photos can't tell them apart.</p>
+    <h3>${pct === 60 ? "The mission" : "Reaching 90%"}</h3>
+    ${reach}
     <h3>In Python</h3>
     <pre>from math import comb
-sum(comb(${n}, k) * ${P}**k * ${(1 - P).toFixed(1)}**(${n} - k) for k in range(${m}, ${n + 1}))   # ${sum.toFixed(4)}</pre>`;
+sum(comb(${n}, k) * ${P}**k * ${q}**(${n} - k) for k in range(${m}, ${n + 1}))   # ${sum.toFixed(4)}</pre>`;
 }
 
 // ---------- wiring ----------
@@ -411,10 +430,26 @@ function waitingPhoto() {
   drawPhoto("star");
   $("photo").innerHTML += `<rect width="150" height="150" fill="#070b14" opacity=".55"/><text x="75" y="80" text-anchor="middle" fill="#cfe3ff" font-size="13" font-family="Figtree,sans-serif">waiting for a photo</text>`;
 }
+const GOALS = {
+  mission: `<b>Your mission:</b> how many astronomers does it take for the panel to be right on <b>90%</b> of photos? Make a guess, then find out.`,
+  better: p => `<b>Now try:</b> astronomers who are right ${p}% of the time. How big a panel do they need to reach 90%?`,
+  coin: `<b>Now try:</b> astronomers who just flip a coin. Can a bigger panel help them?`,
+  worse: p => `<b>Now try:</b> astronomers who are right only ${p}% of the time, worse than a coin flip. What does a bigger panel do now?`
+};
+function setP(v) {
+  pct = v; P = v / 100;
+  $("pOut").textContent = pct + "%";
+  $("pIntro").textContent = pct + "%";
+  $("goal").innerHTML = pct === 60 ? GOALS.mission : pct > 50 ? GOALS.better(pct) : pct === 50 ? GOALS.coin : GOALS.worse(pct);
+  resetPanel();
+}
 function setN(v) {
   n = v;
-  waitingPhoto();
   $("nOut").textContent = n;
+  resetPanel();
+}
+function resetPanel() {
+  waitingPhoto();
   emptySeats();
   $("tally").innerHTML = "";
   $("cap").innerHTML = "&nbsp;";
@@ -425,6 +460,7 @@ function setN(v) {
   if (showMath) drawMath();
 }
 $("n").addEventListener("input", e => setN(+e.target.value));
+$("p").addEventListener("input", e => setP(+e.target.value));
 $("one").addEventListener("click", onePhoto);
 $("hundred").addEventListener("click", hundred);
 $("clear").addEventListener("click", () => {
