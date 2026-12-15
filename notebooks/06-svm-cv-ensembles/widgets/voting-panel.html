@@ -56,7 +56,7 @@ button{font-family:Figtree,sans-serif}
         <div class="wrap">
             <header>
                 <h1>Star or planet? Let them vote.</h1>
-                <p class="sub">These astronomers were trained to tell a <b>star</b> from a <b>planet</b> in telescope photos. Each one is right only <b id="pIntro">60%</b> of the time. Each works alone, so their mistakes have nothing to do with each other. What happens if a panel of them votes, and the majority answer wins?</p>
+                <p class="sub">These astronomers were trained to tell a <b>star</b> from a <b>planet</b> in telescope photos. Each one is right only <b id="pIntro">60%</b> of the time. <span id="cIntro">Each works alone, so their mistakes have nothing to do with each other.</span> What happens if a panel of them votes, and the majority answer wins?</p>
             </header>
 
             <div class="status" aria-live="polite">
@@ -86,6 +86,11 @@ button{font-family:Figtree,sans-serif}
 .seat.r{background:var(--yes);border:2px solid var(--yes);color:light-dark(#fff,#0f141a)}
 .seat.w{background:var(--bg);border:2px solid var(--no);color:var(--no)}
 .seat.pop{animation:pop .25s ease-out both}
+.seat.lead{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ink)}
+.seat.copy{outline:2px dotted var(--soft);outline-offset:2px}
+.legend .k{display:inline-block;width:14px;height:14px;border-radius:50%;flex:none;border:1.5px solid var(--soft)}
+.legend .k.lead{box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--ink);border-color:transparent}
+.legend .k.copy{border:2px dotted var(--soft)}
 @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 </style>
             <div class="stage">
@@ -105,6 +110,7 @@ button{font-family:Figtree,sans-serif}
                     <div class="legend">
                         <span><i class="d r"></i>right</span>
                         <span><i class="d w"></i>wrong</span>
+                        <span id="copyKey" hidden><i class="k lead"></i>leader <i class="k copy" style="margin-left:8px"></i>copied the leader</span>
                         <span>The symbol is the astronomer's vote.</span>
                     </div>
                 </section>
@@ -132,7 +138,11 @@ input[type=range]{width:100%;accent-color:var(--yes);height:32px;margin:4px 0 2p
                     <label for="p">Each astronomer is right <output id="pOut">60%</output></label>
                     <input type="range" id="p" min="30" max="80" step="5" value="60">
                     <div class="ticks"><span>30%</span><span>40%</span><span>50%</span><span>60%</span><span>70%</span><span>80%</span></div>
-                    <p class="small" style="margin:6px 0 0">50% is no better than flipping a coin.</p>
+                    <p class="small" style="margin:6px 0 16px">50% is no better than flipping a coin.</p>
+                    <label for="c">Copies the leader <output id="cOut">0%</output></label>
+                    <input type="range" id="c" min="0" max="100" step="10" value="0">
+                    <div class="ticks"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+                    <p class="small" style="margin:6px 0 0">How often each astronomer skips the photo and just copies the first astronomer's answer. 0% means everyone works alone.</p>
                     <div class="btns">
                         <button class="btn" id="one">Show a photo</button>
                         <button class="btn primary" id="hundred">Run 100 photos</button>
@@ -205,8 +215,10 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let n = 9;
 let pct = 60;           // each astronomer's chance of being right, in percent
 let P = 0.6;
-let runs = [];          // {n, pct, acc} for every run of 100
-const here = () => runs.filter(r => r.pct === pct);   // runs at the current accuracy
+let cpct = 0;           // how often each non-leader copies the leader, in percent
+let C = 0;
+let runs = [];          // {n, pct, cpct, acc} for every run of 100
+const here = () => runs.filter(r => r.pct === pct && r.cpct === cpct);   // runs at the current settings
 let showMath = false;
 let photoSeed = 1;
 
@@ -218,17 +230,32 @@ const label = k => k === "star" ? "star" : "planet";
 
 // ---------- exact answer ----------
 function choose(nn, k) { let c = 1; for (let i = 1; i <= k; i++) c = c * (nn - k + i) / i; return Math.round(c); }
-function exact(nn, p = P) {
+// chance that at least m of nn independent voters are right, each with probability q
+function tail(nn, q, m) {
   let s = 0;
-  for (let k = (nn + 1) / 2; k <= nn; k++) s += choose(nn, k) * p ** k * (1 - p) ** (nn - k);
+  for (let k = Math.max(m, 0); k <= nn; k++) s += choose(nn, k) * q ** k * (1 - q) ** (nn - k);
   return s;
+}
+// The leader (astronomer #1) judges alone. Each other astronomer copies the leader
+// with probability c, otherwise judges alone. Split on whether the leader is right.
+const copyRates = (p, c) => ({ a: c + (1 - c) * p, b: (1 - c) * p });
+function exact(nn, p = P, c = C) {
+  const m = (nn + 1) / 2;
+  if (c === 0) return tail(nn, p, m);
+  const { a, b } = copyRates(p, c);
+  return p * tail(nn - 1, a, m - 1) + (1 - p) * tail(nn - 1, b, m);
 }
 
 // ---------- simulation ----------
 function panelVotes(nn, truth) {
   const other = truth === "star" ? "planet" : "star";
-  const votes = [];
-  for (let i = 0; i < nn; i++) votes.push(Math.random() < P ? truth : other);
+  const votes = [], copied = [];
+  for (let i = 0; i < nn; i++) {
+    const copies = i > 0 && Math.random() < C;
+    votes.push(copies ? votes[0] : Math.random() < P ? truth : other);
+    copied.push(copies);
+  }
+  votes.copied = copied;
   return votes;
 }
 const majority = votes => {
@@ -272,7 +299,7 @@ function emptySeats() {
 function showVotes(votes, truth, animate) {
   const step = animate && !reduced ? Math.min(40, 600 / votes.length) : 0;
   $("seats").innerHTML = votes.map((v, i) =>
-    `<div class="seat ${v === truth ? "r" : "w"}${step ? " pop" : ""}" style="${step ? `animation-delay:${(i * step).toFixed(0)}ms` : ""}" title="Voted ${label(v)}" aria-label="voted ${label(v)}, ${v === truth ? "right" : "wrong"}">${glyph(v)}</div>`).join("");
+    `<div class="seat ${v === truth ? "r" : "w"}${C > 0 && i === 0 ? " lead" : ""}${votes.copied[i] ? " copy" : ""}${step ? " pop" : ""}" style="${step ? `animation-delay:${(i * step).toFixed(0)}ms` : ""}" title="${C > 0 && i === 0 ? "Leader, voted" : votes.copied[i] ? "Copied the leader:" : "Voted"} ${label(v)}" aria-label="${C > 0 && i === 0 ? "leader, " : ""}${votes.copied[i] ? "copied, " : ""}voted ${label(v)}, ${v === truth ? "right" : "wrong"}">${glyph(v)}</div>`).join("");
   const s = votes.filter(v => v === "star").length, p = votes.length - s;
   const win = s > p ? "star" : "planet";
   const row = (k, c) => `<span class="nm">${glyph(k)}${k === "star" ? "Star" : "Planet"}</span><div class="track"><div class="fill${win === k ? " win" : ""}" style="width:${(100 * c / votes.length).toFixed(1)}%"></div></div><span class="num">${c}</span>`;
@@ -288,6 +315,10 @@ function showVotes(votes, truth, animate) {
       (wrong ? `${wrong} of ${votes.length} astronomers were wrong, but they were outvoted.` : `Every astronomer got this one.`);
   } else {
     msg = `<span class="bad">The panel says ${label(win)}: wrong.</span> Only ${right} of ${votes.length} astronomers were right, not enough for a majority.`;
+  }
+  if (C > 0 && votes.length > 1) {
+    const nc = votes.copied.filter(Boolean).length;
+    msg += ` <span class="small">${nc} of the other ${votes.length - 1} just copied the leader, who was ${votes[0] === truth ? "right" : "wrong"}.</span>`;
   }
   $("verdict").innerHTML = msg;
 }
@@ -310,7 +341,7 @@ function hundred() {
     lastVotes = votes; lastTruth = truth;
   }
   const hits = results.filter(Boolean).length;
-  runs.push({ n, pct, acc: hits / RUN });
+  runs.push({ n, pct, cpct, acc: hits / RUN });
 
   drawPhoto(lastTruth);
   showVotes(lastVotes, lastTruth, false);
@@ -324,7 +355,7 @@ function hundred() {
   if (same.length > 1) msg += ` Your ${same.length} runs at this size average <b>${(100 * avg).toFixed(1)}%</b>.`;
   $("runmsg").innerHTML = msg;
   $("bigNum").textContent = hits + "%";
-  $("bigLbl").textContent = `panel right, last ${RUN} photos (${n} ${n === 1 ? "astronomer" : "astronomers"}, each ${pct}% right)`;
+  $("bigLbl").textContent = `panel right, last ${RUN} photos (${n} ${n === 1 ? "astronomer" : "astronomers"}, each ${pct}% right${cpct ? `, ${cpct}% copying` : ""})`;
   $("verdict").innerHTML = `The last of the ${RUN} photos: ` + $("verdict").innerHTML;
   drawGraph();
   if (showMath) drawMath();
@@ -372,7 +403,7 @@ function drawGraph() {
     });
     if (accs.length > 1) {
       const m = accs.reduce((x, y) => x + y, 0) / accs.length;
-      s += `<line class="mean" x1="${gx(+v) - half * .85}" x2="${gx(+v) + half * .85}" y1="${gy(m)}" y2="${gy(m)}"/>`;
+      s += `<line class="mean" x1="${Math.max(G.l, gx(+v) - half * .85)}" x2="${Math.min(G.w - G.r, gx(+v) + half * .85)}" y1="${gy(m)}" y2="${gy(m)}"/>`;
     }
   }
   $("graph").innerHTML = s;
@@ -382,7 +413,62 @@ function drawGraph() {
 // ---------- math ----------
 const fmtP = x => x >= 1e-3 ? x.toFixed(4) : x.toExponential(2);
 const fmtC = c => c < 1e7 ? c.toLocaleString("en-US") : c.toExponential(3);
+const f2 = x => String(+x.toFixed(2));
+function drawMathCopy() {
+  const m = (n + 1) / 2, cs = f2(C), ps = f2(P);
+  const { a, b } = copyRates(P, C);
+  const ta = tail(n - 1, a, m - 1), tb = tail(n - 1, b, m), sum = P * ta + (1 - P) * tb;
+  const same = here().filter(r => r.n === n);
+  const yours = same.length
+    ? `Your ${same.length} ${same.length === 1 ? "run" : "runs"} at this size ${same.length === 1 ? "got" : "averaged"} <b>${(100 * same.reduce((x, r) => x + r.acc, 0) / same.length).toFixed(1)}%</b>.`
+    : `You haven't run this size yet.`;
+
+  let best = 1;
+  for (let v = 3; v <= NMAX; v += 2) if (exact(v) > exact(best)) best = v;
+  const L = (a > .5 ? P : 0) + (b > .5 ? 1 - P : 0);
+  let big;
+  if (L === 1) {
+    let f = 1; while (exact(f) < .9 && f < 501) f += 2;
+    big = `<p>Even when the leader is wrong, the astronomers who look for themselves still outvote the copiers (b = ${f2(b)} is more than 0.5). So a big enough panel still gets there, just more slowly: the smallest panel that reaches 90% is <b>${f} astronomers</b>${f > NMAX ? `, more than the slider goes up to` : ""}. Without copying it was ${(() => { let g = 1; while (exact(g, P, 0) < .9 && g < 501) g += 2; return g; })()}.</p>`;
+  } else if (L === 0) {
+    big = `<p>Both cases are worse than a coin flip (a = ${f2(a)} and b = ${f2(b)} are both below 0.5), so a bigger panel just becomes more reliably wrong.</p>`;
+  } else {
+    big = `<p>This is the surprise. When the leader is wrong, the astronomers who look for themselves can no longer outvote the copiers (b = ${f2(b)} is below 0.5). In a huge panel the copiers decide every vote, so the panel is right exactly when the leader is: it heads toward <b>${pct}%</b>, no better than one astronomer. The best panel on the slider is ${best} ${best === 1 ? "astronomer" : "astronomers"} (${(100 * exact(best)).toFixed(1)}%); past that, adding astronomers ${exact(NMAX) < exact(best) - .0005 ? "makes the panel worse" : "barely helps"}.</p>`;
+  }
+
+  $("mathBody").innerHTML = `
+    <p>Now the votes aren't independent, so we can't just multiply probabilities together. Instead, split into two cases depending on the leader, astronomer #1. The panel of ${n} needs <b>at least ${m}</b> right votes.</p>
+    <p><b>If the leader is right</b> (chance p = ${ps}), each of the other ${n - 1} astronomers is right with chance</p>
+    <div class="eq">a = c + (1 &minus; c)&middot;p = ${cs} + ${f2(1 - C)}&middot;${ps} = ${f2(a)}</div>
+    <p>because they either copy the leader (chance c = ${cs}) or look for themselves and get it right. The panel needs ${m - 1} more right votes from those ${n - 1}.</p>
+    <p><b>If the leader is wrong</b> (chance ${f2(1 - P)}), copying is now a mistake, so each other astronomer is right only when they look and get it right:</p>
+    <div class="eq">b = (1 &minus; c)&middot;p = ${f2(1 - C)}&middot;${ps} = ${f2(b)}</div>
+    <p>The leader's vote doesn't count toward the right side now, so the panel needs ${m} right votes from the other ${n - 1}.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>leader is</th><th>chance</th><th>each other right</th><th>right votes needed</th><th>panel right</th><th>chance &times; panel right</th></tr></thead>
+      <tbody>
+        <tr><td>right</td><td>${ps}</td><td>${f2(a)}</td><td>${m - 1} of ${n - 1}</td><td>${fmtP(ta)}</td><td>${fmtP(P * ta)}</td></tr>
+        <tr><td>wrong</td><td>${f2(1 - P)}</td><td>${f2(b)}</td><td>${m} of ${n - 1}</td><td>${fmtP(tb)}</td><td>${fmtP((1 - P) * tb)}</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="5" style="text-align:left">Panel is right</td><td>${sum.toFixed(4)}</td></tr></tfoot>
+    </table></div>
+    <p>Each "panel right" number is the same kind of sum as before, with a or b in place of p. So a panel of ${n} is right <b>${(100 * sum).toFixed(1)}%</b> of the time in the long run. ${yours} The dotted line on the graph is this exact answer for every panel size.</p>
+    <h3>Bigger panels</h3>
+    ${big}
+    <h3>Why this matters for machine learning</h3>
+    <p>An ensemble is a panel of models. If the models are all trained the same way on the same data, they make the same mistakes, just like astronomers copying each other, and voting can't cancel those mistakes out. That's why bagging trains each model on a different random sample of the data, and why random forests also give each split a random choice of features: to make the models' mistakes as independent as possible.</p>
+    <h3>In Python</h3>
+    <pre>from math import comb
+
+def tail(n, q, m):   # chance that at least m of n voters are right, each with chance q
+    return sum(comb(n, k) * q**k * (1 - q)**(n - k) for k in range(m, n + 1))
+
+p, c = ${ps}, ${cs}
+a, b = c + (1 - c) * p, (1 - c) * p
+p * tail(${n - 1}, a, ${m - 1}) + (1 - p) * tail(${n - 1}, b, ${m})   # ${sum.toFixed(4)}</pre>`;
+}
 function drawMath() {
+  if (C > 0) return drawMathCopy();
   const m = (n + 1) / 2;
   let rows = "", sum = 0;
   for (let k = m; k <= n; k++) {
@@ -434,13 +520,30 @@ const GOALS = {
   mission: `<b>Your mission:</b> how many astronomers does it take for the panel to be right on <b>90%</b> of photos? Make a guess, then find out.`,
   better: p => `<b>Now try:</b> astronomers who are right ${p}% of the time. How big a panel do they need to reach 90%?`,
   coin: `<b>Now try:</b> astronomers who just flip a coin. Can a bigger panel help them?`,
-  worse: p => `<b>Now try:</b> astronomers who are right only ${p}% of the time, worse than a coin flip. What does a bigger panel do now?`
+  worse: p => `<b>Now try:</b> astronomers who are right only ${p}% of the time, worse than a coin flip. What does a bigger panel do now?`,
+  copy: c => `<b>Now try:</b> astronomers who copy the leader ${c}% of the time. Does a bigger panel still help?${c === 30 ? " Run some big panels and watch." : " Try 30% copying and run some big panels."}`
 };
+function updateGoal() {
+  $("goal").innerHTML = cpct > 0 ? GOALS.copy(cpct)
+    : pct === 60 ? GOALS.mission : pct > 50 ? GOALS.better(pct) : pct === 50 ? GOALS.coin : GOALS.worse(pct);
+}
 function setP(v) {
   pct = v; P = v / 100;
   $("pOut").textContent = pct + "%";
   $("pIntro").textContent = pct + "%";
-  $("goal").innerHTML = pct === 60 ? GOALS.mission : pct > 50 ? GOALS.better(pct) : pct === 50 ? GOALS.coin : GOALS.worse(pct);
+  updateGoal();
+  resetPanel();
+}
+function setC(v) {
+  cpct = v; C = v / 100;
+  $("cOut").textContent = cpct + "%";
+  $("cIntro").innerHTML = cpct === 0
+    ? "Each works alone, so their mistakes have nothing to do with each other."
+    : cpct === 100
+      ? "But they don't really look: every astronomer just copies the first astronomer's answer."
+      : `But some of them peek: <b>${cpct}%</b> of the time, an astronomer skips the photo and copies the first astronomer's answer.`;
+  $("copyKey").hidden = cpct === 0;
+  updateGoal();
   resetPanel();
 }
 function setN(v) {
@@ -461,6 +564,7 @@ function resetPanel() {
 }
 $("n").addEventListener("input", e => setN(+e.target.value));
 $("p").addEventListener("input", e => setP(+e.target.value));
+$("c").addEventListener("input", e => setC(+e.target.value));
 $("one").addEventListener("click", onePhoto);
 $("hundred").addEventListener("click", hundred);
 $("clear").addEventListener("click", () => {
