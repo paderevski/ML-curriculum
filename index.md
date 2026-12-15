@@ -24,7 +24,7 @@ day-by-day schedule below is what sets the pace.
 
 - December 15, 2026 (Tuesday)
     - Skip to Section 6.4
-    - Work through the Star or Planet? Interactive Demo
+    - Work through the Star or Planet? Interactive Demo and complete the [Voting Panel Handout](./notebooks/06-svm-cv-ensembles/voting-panel-handout.pdf) to turn in
     - Then complete "Ensemble Methods". This is a teaching/doing notebook with lots of new content and lots of places to fill in your own code. Submit by end of class today.
 - December 11, 2026 (Friday)
     - Unit 6 Begins
