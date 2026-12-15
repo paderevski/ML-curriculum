@@ -6,8 +6,8 @@ sidebar:
 permalink: /notebooks/06-svm-cv-ensembles/
 ---
 
-The last classical-ML push before deep learning. This unit adds the
-professional-practice layer: how to evaluate a model honestly, how to tune
+This unit adds the
+professional-practice layer: how to evaluate a model using statistics, how to tune
 hyperparameters without overfitting to your test set, and how to combine many
 weak models into a stronger one. It also introduces the first learned text
 representations, word embeddings, as a bridge toward the sequence models
@@ -22,9 +22,9 @@ space without ever going there.
 #### Key ideas
 
 - The maximum-margin boundary depends only on the points closest to it, the support vectors
-- Soft margins allow some mistakes, and $C$ sets how much they cost
+- When data can't be cleanly separated, soft margins allow some mistakes, and $C$ sets how much the mistakes cost
 - Kernels (like RBF) give nonlinear boundaries
-- TF-IDF turns text into vectors an SVM can classify
+- TF-IDF turns text into vectors based on word importance that an SVM can classify
 
 #### Notebooks & materials
 
@@ -40,8 +40,8 @@ space without ever going there.
 ## Cross-Validation and Grid Search
 
 One train/test split gives you one number, and you don't know how lucky it
-was. Cross-validation reuses the data to measure the spread, and grid search
-uses it to pick hyperparameters without touching the test set.
+was. Maybe that random test set was an easy one? Cross-validation resamples the dataset to measure the spread, and grid search
+uses it to pick hyperparameters to optimize performance
 
 #### Key ideas
 
@@ -54,13 +54,8 @@ uses it to pick hyperparameters without touching the test set.
 
 - **Demo** [Cross Validation and Grid Search](./CrossValidation.ipynb):
   CV and grid search with SGD and k-NN classifiers on MNIST digits.
-- **Demo** [Twitter Sentiment Analysis](./Twitter.ipynb):
-  SVM + TF-IDF on tweets, tuned with grid search, then compared against
-  sentence-transformer embeddings.
 - **Demo** [Airline Twitter Sentiment](./Twitter-Airline.ipynb):
   The same pipeline on tweets about airlines.
-- **Reference** [twitter_training.csv](../../data/twitter_training.csv):
-  Tweets labeled by sentiment.
 - **Reference** [airline_tweets.csv](../../data/airline_tweets.csv):
   Tweets about US airlines, labeled by sentiment.
 
@@ -91,7 +86,7 @@ bagging, boosting and stacking on the same small datasets.
 #### Key ideas
 
 - If each voter is right 60% of the time and they err independently, the majority is right more often
-- Bagging trains models on bootstrap samples; a random forest is bagged trees
+- Bagging trains models separately and they vote on the best answer
 - Boosting trains models in sequence, each one fixing the last one's mistakes
 - Stacking trains a model to combine the others' predictions
 
@@ -102,7 +97,3 @@ bagging, boosting and stacking on the same small datasets.
   the moons and iris datasets, with a to-do after each one.
 - **Homework** Ensembles on your own data: Apply ensemble methods to a dataset
   you analyzed earlier in the course and submit it.
-
-## AET Challenge Day
-
-The end-of-semester competition event.
