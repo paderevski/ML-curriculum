@@ -26,7 +26,8 @@
 #        No link: "- **Homework** k-d tree packet: handed out in class."
 #        A description starting "Coming soon" gives a dashed placeholder card.
 #        With `show_keys: true` (set only in _config.local.yml), cards also get
-#        a Key button when an answer key sits next to the file
+#        a Key button when an answer key sits in hidden/keys/ (git-ignored, so
+#        keys are never published) or next to the file
 #        (x_Key.ipynb, x-key.ipynb, x_teacher.ipynb, x_SOLUTIONS.ipynb,
 #        x_Student -> x_Key, worksheet -> key, ...).
 #
@@ -52,6 +53,9 @@ module UnitPages
   PAGE_KINDS = { "handouts" => "Handout", "notes" => "Notes", "assignments" => "Assignment" }.freeze
 
   CARD_START = /\A\s{0,3}[-*]\s+\*\*(?<role>[^*]+)\*\*\s*(?<rest>.*)\z/
+
+  # Git-ignored folder for answer keys, so they stay out of the public repo.
+  KEYS_DIR = "hidden/keys"
 
   module_function
 
@@ -109,6 +113,8 @@ module UnitPages
     url =
       if repo_path.end_with?(".ipynb") && (nb = notebook_entry(site, repo_path))
         "/" + nb["html_path"]
+      elsif repo_path.start_with?("#{KEYS_DIR}/") && repo_path.end_with?(".ipynb")
+        "/" + repo_path.sub(/\.ipynb\z/, ".html")
       else
         "/" + repo_path
       end
@@ -127,7 +133,8 @@ module UnitPages
       @pages_by_url["/" + repo_path.chomp("/") + "/"]
   end
 
-  # Answer key next to a file, if any: repo path of the key, or nil.
+  # Answer key for a file, from hidden/keys/ or next to the file: repo path of
+  # the key, or nil.
   def key_for(site, repo_path, exts)
     dir = File.dirname(repo_path)
     base = File.basename(repo_path, File.extname(repo_path))
@@ -139,10 +146,12 @@ module UnitPages
       base.sub(/worksheet/i, "key"),
       base.sub(/[_-]?student\z/i, ""),
     ].uniq - [base, ""]
-    candidates.each do |c|
-      exts.each do |ext|
-        path = dir == "." ? "#{c}#{ext}" : "#{dir}/#{c}#{ext}"
-        return path if exists?(site, path)
+    [KEYS_DIR, dir].each do |folder|
+      candidates.each do |c|
+        exts.each do |ext|
+          path = folder == "." ? "#{c}#{ext}" : "#{folder}/#{c}#{ext}"
+          return path if exists?(site, path)
+        end
       end
     end
     nil
