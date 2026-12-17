@@ -61,6 +61,7 @@ exclude:
   - /docs
   - /test
   - scripts/
+  - hidden # answer keys (git-crypt); _config.local.yml includes it again
   - drafts/Unit4_Deep_Dive.md # teacher notes, not for student view
 keep_files:
   - .git

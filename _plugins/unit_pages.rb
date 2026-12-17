@@ -26,8 +26,8 @@
 #        No link: "- **Homework** k-d tree packet: handed out in class."
 #        A description starting "Coming soon" gives a dashed placeholder card.
 #        With `show_keys: true` (set only in _config.local.yml), cards also get
-#        a Key button when an answer key sits in hidden/keys/ (git-ignored, so
-#        keys are never published) or next to the file
+#        a Key button when an answer key sits in hidden/keys/ (encrypted with
+#        git-crypt, never published) or next to the file
 #        (x_Key.ipynb, x-key.ipynb, x_teacher.ipynb, x_SOLUTIONS.ipynb,
 #        x_Student -> x_Key, worksheet -> key, ...).
 #
@@ -54,7 +54,7 @@ module UnitPages
 
   CARD_START = /\A\s{0,3}[-*]\s+\*\*(?<role>[^*]+)\*\*\s*(?<rest>.*)\z/
 
-  # Git-ignored folder for answer keys, so they stay out of the public repo.
+  # Answer keys, encrypted in the public repo by git-crypt.
   KEYS_DIR = "hidden/keys"
 
   module_function

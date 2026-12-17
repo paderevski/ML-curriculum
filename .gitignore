@@ -6,8 +6,13 @@ data/*
 !data/word2vec.md
 !data/AAPL.csv
 !data/apple-prediction.png
-hidden
-hidden/**
+# hidden/ stays ignored except the answer keys below, which git-crypt encrypts
+# (see .gitattributes). Contents are encrypted but file NAMES are public, so
+# keep student work (names in filenames) ignored.
+hidden/*
+!hidden/keys/
+!hidden/voting-panel-key.*
+hidden/keys/*.html
 .DS_Store
 .ipynb_checkpoints/
 **/.DS_Store

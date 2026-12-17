@@ -14,9 +14,15 @@ from nbconvert import HTMLExporter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 NOTEBOOKS_DIR = REPO_ROOT / "notebooks"
-# Answer keys: git-ignored, so this folder only exists on the teacher's machine.
+# Answer keys: encrypted with git-crypt, so only readable in an unlocked clone.
 KEYS_DIR = REPO_ROOT / "hidden" / "keys"
+GIT_CRYPT_HEADER = b"\0GITCRYPT\0"
 WIDGET_STATE_MIMETYPE = "application/vnd.jupyter.widget-state+json"
+
+
+def is_encrypted(path: Path) -> bool:
+    with path.open("rb") as handle:
+        return handle.read(len(GIT_CRYPT_HEADER)) == GIT_CRYPT_HEADER
 
 
 def iter_notebooks() -> list[Path]:
@@ -31,7 +37,9 @@ def iter_notebooks() -> list[Path]:
             for part in path.relative_to(NOTEBOOKS_DIR).parts[:-1]
         )
     )
-    return notebooks + sorted(KEYS_DIR.glob("*.ipynb"))
+    return notebooks + sorted(
+        path for path in KEYS_DIR.glob("*.ipynb") if not is_encrypted(path)
+    )
 
 
 @cache
